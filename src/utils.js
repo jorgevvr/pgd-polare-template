@@ -90,9 +90,9 @@ export function replaceKeywords(text) {
 }
 
 /**
- * Carrega um arquivo YAML relativo à raiz do projeto.
+ * Carrega um arquivo YAML relativo ao diretório de configuração (CONFIG_DIR ou raiz do projeto).
  */
-export function loadYaml(filename, rootDir = process.cwd()) {
+export function loadYaml(filename, rootDir = process.env.CONFIG_DIR || process.cwd()) {
   const fullPath = path.join(rootDir, filename);
   if (!fs.existsSync(fullPath)) {
     throw new Error(`Arquivo não encontrado: ${fullPath}`);

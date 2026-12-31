@@ -12,21 +12,36 @@ permissions:
 
 jobs:
   perguntar:
+    # Não executa no repositório template público (apenas nas cópias privadas dos usuários)
+    if: github.repository != 'jorgevvr/pgd-polare-template'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout do repositório
+      - name: Checkout das configurações do usuário
         uses: actions/checkout@v4
+        with:
+          path: user-config
+
+      - name: Checkout do motor do robô (sempre atualizado)
+        uses: actions/checkout@v4
+        with:
+          repository: jorgevvr/pgd-polare-template
+          ref: main
+          path: engine
 
       - name: Configurar Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: 'npm'
+          cache-dependency-path: engine/package-lock.json
 
       - name: Instalar dependências
+        working-directory: engine
         run: npm ci
 
       - name: Enviar pedido de confirmação na Issue do dia
+        working-directory: engine
         env:
+          CONFIG_DIR: ${{ github.workspace }}/user-config
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node src/ask-confirmation.js

@@ -20,40 +20,57 @@ permissions:
 
 jobs:
   registrar:
-    # Se disparado por comentário na Issue, só executa se o comentário for /ok, /sim, /confirmar, /registrar ou /pular
+    # Não executa no repositório template público; em issue_comment só dispara nos comandos válidos
     if: >-
-      github.event_name != 'issue_comment' ||
+      github.repository != 'jorgevvr/pgd-polare-template' &&
       (
-        github.event.issue.state == 'open' &&
-        contains(github.event.issue.labels.*.name, 'pgd-diario') &&
+        github.event_name != 'issue_comment' ||
         (
-          startsWith(github.event.comment.body, '/ok') ||
-          startsWith(github.event.comment.body, '/sim') ||
-          startsWith(github.event.comment.body, '/confirmar') ||
-          startsWith(github.event.comment.body, '/registrar') ||
-          startsWith(github.event.comment.body, '/pular') ||
-          startsWith(github.event.comment.body, '/folga')
+          github.event.issue.state == 'open' &&
+          contains(github.event.issue.labels.*.name, 'pgd-diario') &&
+          (
+            startsWith(github.event.comment.body, '/ok') ||
+            startsWith(github.event.comment.body, '/sim') ||
+            startsWith(github.event.comment.body, '/confirmar') ||
+            startsWith(github.event.comment.body, '/registrar') ||
+            startsWith(github.event.comment.body, '/pular') ||
+            startsWith(github.event.comment.body, '/folga')
+          )
         )
       )
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout do repositório
+      - name: Checkout das configurações do usuário
         uses: actions/checkout@v4
+        with:
+          path: user-config
+
+      - name: Checkout do motor do robô (sempre atualizado)
+        uses: actions/checkout@v4
+        with:
+          repository: jorgevvr/pgd-polare-template
+          ref: main
+          path: engine
 
       - name: Configurar Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: 'npm'
+          cache-dependency-path: engine/package-lock.json
 
       - name: Instalar dependências
+        working-directory: engine
         run: npm ci
 
       - name: Instalar navegador Chromium (Playwright)
+        working-directory: engine
         run: npx playwright install --with-deps chromium
 
       - name: Executar automação do Polare
+        working-directory: engine
         env:
+          CONFIG_DIR: ${{ github.workspace }}/user-config
           POLARE_USER: ${{ secrets.POLARE_USER }}
           POLARE_PASS: ${{ secrets.POLARE_PASS }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -68,6 +85,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: polare-screenshots
-          path: screenshots/
+          path: engine/screenshots/
           if-no-files-found: ignore
           retention-days: 7
