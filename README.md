@@ -22,10 +22,13 @@ Robô que registra automaticamente suas entregas diárias no **Polare** usando *
 ## Como configurar (para você ou colegas com conta GitHub Free)
 
 1. Clique em **Use this template** → **Create a new repository** e marque como **Private** (privado).
-2. No seu novo repositório, vá em **Settings → Secrets and variables → Actions → New repository secret** e crie dois segredos:
+2. No seu novo repositório, vá em **Settings → Secrets and variables → Actions → New repository secret** e crie:
    - `POLARE_USER`: seu usuário do SSO UFRPE
    - `POLARE_PASS`: sua senha do SSO UFRPE
-   *(Não precisa criar chave de IA — o `GITHUB_TOKEN` já acessa o GitHub Models gratuitamente!)*
+   - **Pelo menos uma chave de IA gratuita** (para gerar título e resumo das tarefas avulsas):
+     - `GROQ_API_KEY` *(recomendado — 100% grátis sem cartão em https://console.groq.com/keys, muito rápido e estável)*
+     - `OPENROUTER_API_KEY` *(opcional/fallback grátis em https://openrouter.ai/keys)*
+     - `GEMINI_API_KEY` *(opcional/fallback grátis em https://aistudio.google.com/apikey)*
 3. Edite o arquivo `config.yml`:
    - **Processo**, **Atividade** e **Vínculo** do seu setor.
    - **`dias_presenciais`** (ex: `["ter", "qui"]`) se tiver dias presenciais fixos.

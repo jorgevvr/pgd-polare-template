@@ -1,6 +1,6 @@
 import { replaceKeywords } from './utils.js';
 
-const GITHUB_MODELS_URL = 'https://models.github.ai/inference/chat/completions';
+const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 
 function parseJsonFromLLM(text) {
@@ -31,11 +31,23 @@ function buildPrompts(rawDescription, iaConfig) {
   return { systemPrompt, userPrompt, maxChars };
 }
 
-async function callOpenAICompatible({ url, token, model, systemPrompt, userPrompt, extraHeaders = {} }) {
+async function callOpenAICompatible({ url, token, model, systemPrompt, userPrompt, extraHeaders = {}, jsonMode = false }) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 25000);
 
   try {
+    const body = {
+      model,
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userPrompt },
+      ],
+      temperature: 0.3,
+    };
+    if (jsonMode) {
+      body.response_format = { type: 'json_object' };
+    }
+
     const resp = await fetch(url, {
       method: 'POST',
       headers: {
@@ -43,14 +55,7 @@ async function callOpenAICompatible({ url, token, model, systemPrompt, userPromp
         Authorization: `Bearer ${token}`,
         ...extraHeaders,
       },
-      body: JSON.stringify({
-        model,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt },
-        ],
-        temperature: 0.3,
-      }),
+      body: JSON.stringify(body),
       signal: controller.signal,
     });
 
@@ -94,78 +99,91 @@ async function callGeminiFallback({ apiKey, systemPrompt, userPrompt }) {
       return parseJsonFromLLM(text);
     } catch (err) {
       lastErr = err;
-      console.warn(`[IA] Fallback Gemini (${model}) falhou: ${err.message}`);
+      console.warn(`[IA] Gemini (${model}) falhou: ${err.message}`);
     }
   }
   throw lastErr || new Error('Gemini fallback falhou');
 }
 
 /**
- * Gera { titulo, resumo } a partir de texto corrido usando GitHub Models
- * (com fallback automático entre modelos e provedores opcionais).
+ * Gera { titulo, resumo } a partir de texto corrido.
+ * Ordem de tentativa (usa todas as chaves que estiverem configuradas):
+ *   1. Groq (GROQ_API_KEY) — grátis, muito rápido e estável
+ *   2. OpenRouter :free (OPENROUTER_API_KEY) — grátis
+ *   3. Gemini (GEMINI_API_KEY) — grátis
  */
 export async function generateTitleAndSummary(rawDescription, iaConfig = {}) {
   const { systemPrompt, userPrompt, maxChars } = buildPrompts(rawDescription, iaConfig);
-  const githubToken = process.env.GITHUB_TOKEN || '';
-  const openRouterKey = process.env.OPENROUTER_API_KEY || '';
-  const geminiKey = process.env.GEMINI_API_KEY || '';
+  const groqKey = (process.env.GROQ_API_KEY || '').trim();
+  const openRouterKey = (process.env.OPENROUTER_API_KEY || '').trim();
+  const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
+
+  if (!groqKey && !openRouterKey && !geminiKey) {
+    throw new Error(
+      'Nenhuma chave de IA configurada. Adicione GROQ_API_KEY (recomendado, grátis em console.groq.com), OPENROUTER_API_KEY ou GEMINI_API_KEY nos Secrets do GitHub.'
+    );
+  }
 
   const errors = [];
   let parsed = null;
 
-  // 1. Tentativa principal: GitHub Models (grátis com GITHUB_TOKEN)
-  if (githubToken) {
-    const models = iaConfig?.modelos_github?.length
-      ? iaConfig.modelos_github
-      : ['openai/gpt-4o-mini', 'openai/gpt-4.1-mini', 'meta/llama-3.3-70b-instruct'];
+  // 1. Groq (rápido, estável e gratuito)
+  if (groqKey) {
+    const models = iaConfig?.modelos_groq?.length
+      ? iaConfig.modelos_groq
+      : ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
 
     for (const model of models) {
       try {
-        console.log(`[IA] Gerando via GitHub Models (${model})...`);
+        console.log(`[IA] Gerando via Groq (${model})...`);
         parsed = await callOpenAICompatible({
-          url: GITHUB_MODELS_URL,
-          token: githubToken,
+          url: GROQ_URL,
+          token: groqKey,
           model,
           systemPrompt,
           userPrompt,
-          extraHeaders: {
-            Accept: 'application/vnd.github+json',
-            'X-GitHub-Api-Version': '2022-11-28',
-          },
+          jsonMode: true,
         });
         if (parsed?.titulo && parsed?.resumo) break;
       } catch (err) {
-        console.warn(`[IA] GitHub Models (${model}) falhou: ${err.message}`);
-        errors.push(`GitHub Models (${model}): ${err.message}`);
+        console.warn(`[IA] Groq (${model}) falhou: ${err.message}`);
+        errors.push(`Groq (${model}): ${err.message}`);
       }
     }
   }
 
-  // 2. Fallback opcional: OpenRouter (:free)
+  // 2. OpenRouter (:free)
   if (!parsed && openRouterKey) {
-    try {
-      console.log('[IA] Tentando fallback OpenRouter (openrouter/free)...');
-      parsed = await callOpenAICompatible({
-        url: OPENROUTER_URL,
-        token: openRouterKey,
-        model: 'openrouter/free',
-        systemPrompt,
-        userPrompt,
-        extraHeaders: {
-          'HTTP-Referer': 'https://github.com/pgd-automacao',
-          'X-Title': 'PGD Automacao',
-        },
-      });
-    } catch (err) {
-      console.warn(`[IA] OpenRouter falhou: ${err.message}`);
-      errors.push(`OpenRouter: ${err.message}`);
+    const models = iaConfig?.modelos_openrouter?.length
+      ? iaConfig.modelos_openrouter
+      : ['google/gemma-4-31b-it:free', 'meta-llama/llama-3.3-70b-instruct:free', 'openrouter/free'];
+
+    for (const model of models) {
+      try {
+        console.log(`[IA] Gerando via OpenRouter (${model})...`);
+        parsed = await callOpenAICompatible({
+          url: OPENROUTER_URL,
+          token: openRouterKey,
+          model,
+          systemPrompt,
+          userPrompt,
+          extraHeaders: {
+            'HTTP-Referer': 'https://github.com/pgd-automacao',
+            'X-Title': 'PGD Automacao',
+          },
+        });
+        if (parsed?.titulo && parsed?.resumo) break;
+      } catch (err) {
+        console.warn(`[IA] OpenRouter (${model}) falhou: ${err.message}`);
+        errors.push(`OpenRouter (${model}): ${err.message}`);
+      }
     }
   }
 
-  // 3. Fallback opcional: Gemini API
+  // 3. Gemini API
   if (!parsed && geminiKey) {
     try {
-      console.log('[IA] Tentando fallback Gemini...');
+      console.log('[IA] Gerando via Gemini...');
       parsed = await callGeminiFallback({ apiKey: geminiKey, systemPrompt, userPrompt });
     } catch (err) {
       errors.push(`Gemini: ${err.message}`);
@@ -173,9 +191,7 @@ export async function generateTitleAndSummary(rawDescription, iaConfig = {}) {
   }
 
   if (!parsed?.titulo || !parsed?.resumo) {
-    throw new Error(
-      `Não foi possível gerar título/resumo com IA. Configure GITHUB_TOKEN (ou fallback). Erros: ${errors.join(' | ')}`
-    );
+    throw new Error(`Não foi possível gerar título/resumo com IA. Erros: ${errors.join(' | ')}`);
   }
 
   let titulo = replaceKeywords(String(parsed.titulo).trim());

@@ -17,7 +17,6 @@ on:
 permissions:
   contents: read
   issues: write
-  models: read
 
 jobs:
   registrar:
@@ -58,6 +57,7 @@ jobs:
           POLARE_USER: ${{ secrets.POLARE_USER }}
           POLARE_PASS: ${{ secrets.POLARE_PASS }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           DRY_RUN: ${{ inputs.dry_run || 'false' }}

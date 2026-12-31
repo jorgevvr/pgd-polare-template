@@ -18,11 +18,15 @@ polare:
   processo_presencial: "Trabalho Presencial PGD"
 
 ia:
-  # Modelos usados em ordem de tentativa via GitHub Models (grátis com GITHUB_TOKEN)
-  modelos_github:
-    - "openai/gpt-4o-mini"
-    - "openai/gpt-4.1-mini"
-    - "meta/llama-3.3-70b-instruct"
+  # Modelos usados via Groq (GROQ_API_KEY — grátis e muito estável em console.groq.com)
+  modelos_groq:
+    - "llama-3.3-70b-versatile"
+    - "llama-3.1-8b-instant"
+  # Modelos gratuitos usados via OpenRouter (OPENROUTER_API_KEY — opcional/fallback)
+  modelos_openrouter:
+    - "google/gemma-4-31b-it:free"
+    - "meta-llama/llama-3.3-70b-instruct:free"
+    - "openrouter/free"
   # Prompt de sistema (mesmo estilo da sua extensão)
   system_prompt: "Você é um assistente eficiente para preenchimento de relatórios de trabalho no sistema PGD. Sua tarefa é criar textos claros, profissionais e concisos."
   max_palavras_titulo: 7
