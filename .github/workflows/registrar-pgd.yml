@@ -1,0 +1,73 @@
+name: Registrar Entregas no Polare (PGD)
+
+on:
+  schedule:
+    # 17:30 horário de Recife (UTC-3) = 20:30 UTC, de segunda a sexta (usado quando modo_confirmacao: "automatico")
+    - cron: '30 20 * * 1-5'
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Modo simulação (preenche e tira print, sem salvar no Polare)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  issues: write
+  models: read
+
+jobs:
+  registrar:
+    # Se disparado por comentário na Issue, só executa se o comentário for /ok, /sim, /confirmar, /registrar ou /pular
+    if: >-
+      github.event_name != 'issue_comment' ||
+      (
+        github.event.issue.state == 'open' &&
+        contains(github.event.issue.labels.*.name, 'pgd-diario') &&
+        (
+          startsWith(github.event.comment.body, '/ok') ||
+          startsWith(github.event.comment.body, '/sim') ||
+          startsWith(github.event.comment.body, '/confirmar') ||
+          startsWith(github.event.comment.body, '/registrar') ||
+          startsWith(github.event.comment.body, '/pular') ||
+          startsWith(github.event.comment.body, '/folga')
+        )
+      )
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Instalar navegador Chromium (Playwright)
+        run: npx playwright install --with-deps chromium
+
+      - name: Executar automação do Polare
+        env:
+          POLARE_USER: ${{ secrets.POLARE_USER }}
+          POLARE_PASS: ${{ secrets.POLARE_PASS }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+        run: node src/index.js
+
+      - name: Salvar screenshots (em caso de erro ou simulação)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: polare-screenshots
+          path: screenshots/
+          if-no-files-found: ignore
+          retention-days: 7

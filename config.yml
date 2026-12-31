@@ -1,0 +1,57 @@
+# Configurações do Polare e da IA
+# Cada colega que usar o template pode ajustar estes campos para o seu setor.
+
+polare:
+  url_login: "https://polare.ufrpe.br/polare/login"
+  # Texto parcial do vínculo após o login (deixe "servidor" se só tiver 1 vínculo de servidor,
+  # ou coloque parte da sua matrícula se tiver mais de um vínculo).
+  vinculo_filtro: "servidor"
+  # Texto parcial do Processo no formulário de entrega
+  processo: "tecnologia da inform"
+  # Texto parcial da Atividade no formulário de entrega (com fallback opcional)
+  atividade: "serviços digitais"
+  atividade_fallback: "hardware"
+  # Marcar entrega como Finalizada (#status3)
+  marcar_finalizada: true
+  # Dias da semana de trabalho presencial (ex: ["ter", "qui"]). Deixe [] se não usar.
+  dias_presenciais: []
+  processo_presencial: "Trabalho Presencial PGD"
+
+ia:
+  # Modelos usados em ordem de tentativa via GitHub Models (grátis com GITHUB_TOKEN)
+  modelos_github:
+    - "openai/gpt-4o-mini"
+    - "openai/gpt-4.1-mini"
+    - "meta/llama-3.3-70b-instruct"
+  # Prompt de sistema (mesmo estilo da sua extensão)
+  system_prompt: "Você é um assistente eficiente para preenchimento de relatórios de trabalho no sistema PGD. Sua tarefa é criar textos claros, profissionais e concisos."
+  max_palavras_titulo: 7
+  max_caracteres_resumo: 200
+
+issues:
+  # Label usada para identificar a Issue diária criada automaticamente
+  label: "pgd-diario"
+  # Prefixo do título da Issue diária (ex: "PGD - 31/12/2026")
+  titulo_prefixo: "PGD -"
+  # Fechar a Issue automaticamente após lançar as entregas com sucesso
+  fechar_ao_concluir: true
+  # "confirmar" = às 17h o robô pergunta na Issue e SÓ registra quando você responder /ok (ou /sim)
+  # "automatico" = às 17h30 registra automaticamente, a menos que você comente /pular
+  modo_confirmacao: "confirmar"
+  # Seu usuário do GitHub (sem @) para receber notificação push no celular às 17h (opcional; padrão = dono do repo)
+  usuario_notificacao: ""
+
+ausencias:
+  # Mude para true para pausar completamente a automação (férias, licença, etc.)
+  pausar_tudo: false
+  # Pular automaticamente feriados nacionais brasileiros (via BrasilAPI)
+  pular_feriados_nacionais: true
+  # Datas específicas para pular (feriados municipais/estaduais, pontos facultativos, folgas)
+  datas: []
+  #  - "06/03/2026" # Data Magna de Pernambuco
+  #  - "24/06/2026" # São João
+  # Intervalos de férias ou recesso (formato DD/MM/AAAA)
+  periodos: []
+  #  - inicio: "05/01/2027"
+  #    fim: "19/01/2027"
+  #    motivo: "Férias"

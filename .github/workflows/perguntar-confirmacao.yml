@@ -1,0 +1,32 @@
+name: Perguntar Confirmação do PGD
+
+on:
+  schedule:
+    # 17:00 horário de Recife (UTC-3) = 20:00 UTC, de segunda a sexta
+    - cron: '0 20 * * 1-5'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  perguntar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Enviar pedido de confirmação na Issue do dia
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node src/ask-confirmation.js

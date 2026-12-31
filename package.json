@@ -1,0 +1,15 @@
+{
+  "name": "pgd-automacao",
+  "version": "1.0.0",
+  "description": "Automação diária de registro de entregas no Polare (PGD) usando GitHub Actions, GitHub Issues, GitHub Models e Playwright.",
+  "type": "module",
+  "scripts": {
+    "run": "node src/index.js",
+    "dry-run": "node src/index.js --dry-run",
+    "record": "playwright codegen https://polare.ufrpe.br/polare"
+  },
+  "dependencies": {
+    "js-yaml": "^4.1.0",
+    "playwright": "^1.52.0"
+  }
+}

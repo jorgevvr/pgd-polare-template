@@ -1,0 +1,23 @@
+# Lista de tarefas FIXAS registradas automaticamente nos dias configurados.
+#
+# Campos disponíveis em cada tarefa:
+#   - dias: ["seg", "ter", "qua", "qui", "sex"]  (ou "todos" para todos os dias úteis)
+#   - titulo: Título pronto da entrega (aceita /hoje e /semana)
+#   - resumo: Descrição pronta da entrega (máx 200 caracteres; aceita /hoje e /semana)
+#   - texto_bruto: (opcional) Em vez de titulo/resumo prontos, passe um texto corrido
+#                  para a IA gerar título e resumo variados todo dia.
+#   - processo: (opcional) Sobrescreve o processo padrão do config.yml
+#   - atividade: (opcional) Sobrescreve a atividade padrão do config.yml
+#   - ativa: true/false (para pausar uma tarefa sem apagar)
+
+tarefas_fixas:
+  - ativa: true
+    dias: ["seg", "ter", "qua", "qui", "sex"]
+    titulo: "Monitoramento e suporte aos serviços digitais"
+    resumo: "Acompanhamento diário (/hoje) de chamados, verificação de disponibilidade dos sistemas institucionais e atendimento de demandas técnicas."
+
+  # Exemplo de tarefa fixa apenas em dias específicos:
+  # - ativa: false
+  #   dias: ["seg"]
+  #   titulo: "Reunião semanal de alinhamento da equipe"
+  #   resumo: "Participação na reunião de planejamento das demandas da semana (/semana) e priorização de entregas."
