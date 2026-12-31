@@ -73,13 +73,53 @@ async function callOpenAICompatible({ url, token, model, systemPrompt, userPromp
   }
 }
 
+async function discoverGeminiModels(apiKey) {
+  try {
+    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`);
+    if (!resp.ok) return [];
+    const json = await resp.json();
+    const list = Array.isArray(json.models) ? json.models : [];
+
+    const candidates = list
+      .filter((m) => {
+        const name = String(m.name || '').replace(/^models\//i, '').toLowerCase();
+        const methods = m.supportedGenerationMethods || [];
+        if (!methods.includes('generateContent')) return false;
+        if (!name.includes('gemini')) return false;
+        if (/embedding|aqa|imagen|tts|whisper|robotics|veo|lyria/i.test(name)) return false;
+        return true;
+      })
+      .map((m) => {
+        const name = String(m.name || '').replace(/^models\//i, '');
+        const lower = name.toLowerCase();
+        const verMatch = lower.match(/gemini-(\d+(?:\.\d+)?)/);
+        const ver = verMatch ? parseFloat(verMatch[1]) : 1.0;
+        let score = Math.round(ver * 100);
+        if (lower.includes('flash') && !lower.includes('lite')) score += 50;
+        else if (lower.includes('flash-lite')) score += 45;
+        else if (lower.includes('pro')) score += 30;
+        if (/preview|exp|experimental/i.test(lower)) score -= 20;
+        return { name, score };
+      })
+      .sort((a, b) => b.score - a.score)
+      .map((x) => x.name);
+
+    return candidates;
+  } catch {
+    return [];
+  }
+}
+
 async function callGeminiFallback({ apiKey, systemPrompt, userPrompt }) {
-  const models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.0-flash-lite'];
+  const discovered = await discoverGeminiModels(apiKey);
+  const staticFallback = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
+  const models = Array.from(new Set([...discovered.slice(0, 5), ...staticFallback]));
   let lastErr = null;
 
   for (const model of models) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
     try {
+      console.log(`[IA] Tentando Gemini (${model})...`);
       const resp = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
